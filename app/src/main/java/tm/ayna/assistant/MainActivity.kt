@@ -45,7 +45,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 
 class MainActivity : Activity() {
-    private lateinit var localMemory: LocalMemory
+    private var localMemory: LocalMemory? = null
     private lateinit var messages: LinearLayout
     private lateinit var input: EditText
     private lateinit var voiceStatus: TextView
@@ -65,7 +65,15 @@ class MainActivity : Activity() {
                 startOfflineListening()
             }
             if (intent.action == Intent.ACTION_MEDIA_BUTTON) {
-                val event = intent.getParcelableExtra<android.view.KeyEvent>(Intent.EXTRA_KEY_EVENT)
+                val event = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+                    intent.getParcelableExtra(
+                        Intent.EXTRA_KEY_EVENT,
+                        android.view.KeyEvent::class.java
+                    )
+                } else {
+                    @Suppress("DEPRECATION")
+                    intent.getParcelableExtra<android.view.KeyEvent>(Intent.EXTRA_KEY_EVENT)
+                }
                 if (event?.keyCode == android.view.KeyEvent.KEYCODE_HEADSETHOOK ||
                     event?.keyCode == android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE
                 ) {
@@ -80,7 +88,22 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        localMemory = LocalMemory(this)
+        try {
+            localMemory = LocalMemory(this)
+        } catch (exception: Exception) {
+            Log.e(TAG, "Could not open local memory", exception)
+            localMemory = null
+        }
+        Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
+            try {
+                getSharedPreferences(CRASH_PREFERENCES, MODE_PRIVATE)
+                    .edit()
+                    .putString(LAST_CRASH, Log.getStackTraceString(throwable))
+                    .apply()
+            } catch (_: Exception) {
+                // The app is already in a failed state.
+            }
+        }
 
         val backgroundColor = Color.rgb(27, 20, 32)
         val accent = Color.rgb(222, 130, 170)
@@ -270,7 +293,22 @@ class MainActivity : Activity() {
         restoreMessages()
         initializeOfflineSpeech()
         checkForAppUpdate()
+        showRecoveryNotice()
         addMessage("Men Aýna — seni diňlemäge we kömek etmäge taýýar sanly ýoldaşyň. Gepleşikler we bellikler şu telefonda saklanýar. Isleseň ýaz ýa-da mikrofony bas.", fromUser = false)
+    }
+
+    private fun showRecoveryNotice() {
+        val preferences = getSharedPreferences(CRASH_PREFERENCES, MODE_PRIVATE)
+        val crash = preferences.getString(LAST_CRASH, null)
+        if (!crash.isNullOrBlank()) {
+            preferences.edit().remove(LAST_CRASH).apply()
+            val summary = crash.lineSequence()
+                .firstOrNull { it.contains("Exception") || it.contains("Error") }
+                ?.take(240)
+                ?: "Näbelli başlama ýalňyşlygy"
+            addMessage("Öňki açylyşda programmada ýalňyşlyk boldy, ezizim. Howpsuzlyk goragy bilen dikeldip başladym.\nÝalňyşlyk: $summary", fromUser = false)
+            Log.e(TAG, crash)
+        }
     }
 
     override fun onStart() {
@@ -301,34 +339,39 @@ class MainActivity : Activity() {
         }
 
     private fun initializeOfflineSpeech() {
-        textToSpeech = TextToSpeech(this, { status ->
-            if (status != TextToSpeech.SUCCESS) {
-                voiceStatus.text = "Offline türkmençe ses hyzmaty elýeterli däl."
-                return@TextToSpeech
-            }
-
-            val engine = textToSpeech ?: return@TextToSpeech
-            val turkmenVoice = engine.voices?.firstOrNull {
-                it.locale.language == "tk" && !it.isNetworkConnectionRequired
-            }
-            val languageStatus = engine.setLanguage(Locale.forLanguageTag("tk-TM"))
-            if (turkmenVoice != null) {
-                engine.voice = turkmenVoice
-            }
-            if (languageStatus == TextToSpeech.LANG_MISSING_DATA ||
-                languageStatus == TextToSpeech.LANG_NOT_SUPPORTED
-            ) {
-                offlineTurkmenVoiceAvailable = false
-                voiceStatus.text = "Türkmençe ses ýok. RHVoice sazlamalarynda türkmençe sesi saýlaň."
-            } else {
-                offlineTurkmenVoiceAvailable = true
-                voiceStatus.text = if (engine.defaultEngine?.contains("rhvoice", ignoreCase = true) == true) {
-                    "RHVoice türkmençe sesi taýýar."
-                } else {
-                    "Türkmençe ses taýýar."
+        try {
+            textToSpeech = TextToSpeech(this, { status ->
+                if (status != TextToSpeech.SUCCESS) {
+                    voiceStatus.text = "Offline türkmençe ses hyzmaty elýeterli däl."
+                    return@TextToSpeech
                 }
-            }
-        })
+
+                val engine = textToSpeech ?: return@TextToSpeech
+                val turkmenVoice = engine.voices?.firstOrNull {
+                    it.locale.language == "tk" && !it.isNetworkConnectionRequired
+                }
+                val languageStatus = engine.setLanguage(Locale.forLanguageTag("tk-TM"))
+                if (turkmenVoice != null) {
+                    engine.voice = turkmenVoice
+                }
+                if (languageStatus == TextToSpeech.LANG_MISSING_DATA ||
+                    languageStatus == TextToSpeech.LANG_NOT_SUPPORTED
+                ) {
+                    offlineTurkmenVoiceAvailable = false
+                    voiceStatus.text = "Türkmençe ses ýok. RHVoice sazlamalarynda türkmençe sesi saýlaň."
+                } else {
+                    offlineTurkmenVoiceAvailable = true
+                    voiceStatus.text = if (engine.defaultEngine?.contains("rhvoice", ignoreCase = true) == true) {
+                        "RHVoice türkmençe sesi taýýar."
+                    } else {
+                        "Türkmençe ses taýýar."
+                    }
+                }
+            })
+        } catch (exception: Exception) {
+            Log.w(TAG, "Could not initialize text-to-speech", exception)
+            voiceStatus.text = "Bu telefonda ses çykaryş hyzmaty elýeterli däl."
+        }
     }
 
     private fun startOfflineListening() {
@@ -815,12 +858,20 @@ class MainActivity : Activity() {
     }
 
     private fun addMessage(text: String, fromUser: Boolean) {
-        localMemory.saveMessage(text, fromUser)
+        try {
+            localMemory?.saveMessage(text, fromUser)
+        } catch (exception: Exception) {
+            Log.w(TAG, "Could not save chat message", exception)
+        }
         displayMessage(text, fromUser)
     }
 
     private fun restoreMessages() {
-        localMemory.loadMessages().forEach { displayMessage(it.text, it.fromUser) }
+        try {
+            localMemory?.loadMessages()?.forEach { displayMessage(it.text, it.fromUser) }
+        } catch (exception: Exception) {
+            Log.w(TAG, "Could not restore chat history", exception)
+        }
     }
 
     private fun displayMessage(text: String, fromUser: Boolean) {
@@ -854,7 +905,11 @@ class MainActivity : Activity() {
         speechRecognizer?.destroy()
         textToSpeech?.stop()
         textToSpeech?.shutdown()
-        localMemory.close()
+        try {
+            localMemory?.close()
+        } catch (_: Exception) {
+            // Closing optional local storage is not a user action.
+        }
         super.onDestroy()
     }
 
@@ -867,12 +922,23 @@ class MainActivity : Activity() {
             addMessage("Näme ýatda saklaýyn, ezizim? «Bellik et: ertir sagat 9-da jaň et» diýip ýaz.", fromUser = false)
             return
         }
-        localMemory.saveNote(note)
+        try {
+            localMemory?.saveNote(note)
+        } catch (exception: Exception) {
+            Log.w(TAG, "Could not save note", exception)
+            addMessage("Belligi ýazyp bolmady. Telefonda saklama ýeri elýeterli däl.", fromUser = false)
+            return
+        }
         addMessage("Belligi diňe şu telefonyň ýadyna ýazdym: «$note»", fromUser = false)
     }
 
     private fun showNotes() {
-        val notes = localMemory.loadNotes()
+        val notes = try {
+            localMemory?.loadNotes().orEmpty()
+        } catch (exception: Exception) {
+            Log.w(TAG, "Could not load notes", exception)
+            emptyList()
+        }
         if (notes.isEmpty()) {
             addMessage("Häzirlikçe bellik ýok. «Bellik et ...» diýip täze bellik goşup bilersiň.", fromUser = false)
             return
@@ -891,8 +957,13 @@ class MainActivity : Activity() {
             .setMessage("Bu amal yzyna gaýtarylmaýar. Gepleşik taryhy pozulmaz.")
             .setNegativeButton("Goýbolsun", null)
             .setPositiveButton("Poz") { _, _ ->
-                val count = localMemory.deleteAllNotes()
-                addMessage("$count bellik pozuldy.", fromUser = false)
+                val count = try {
+                    localMemory?.deleteAllNotes() ?: 0
+                } catch (exception: Exception) {
+                    Log.w(TAG, "Could not delete notes", exception)
+                    0
+                }
+                addMessage(if (count > 0) "$count bellik pozuldy." else "Bellikleri pozup bolmady.", fromUser = false)
             }
             .show()
     }
@@ -909,6 +980,8 @@ class MainActivity : Activity() {
             "https://api.github.com/repos/babamyrattayyrow8-cell/ayna-android/releases/latest"
         private const val APK_RELEASE_ASSET = "Ayna.apk"
         private const val NOTE_ACTION = "bellik-action"
+        private const val CRASH_PREFERENCES = "ayna_crash"
+        private const val LAST_CRASH = "last_crash"
         private const val TAG = "AynaAssistant"
     }
 }
