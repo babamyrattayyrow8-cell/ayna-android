@@ -27,12 +27,18 @@ Speech output uses Android's selected text-to-speech engine. To use RHVoice,
 install its Turkmen voice and choose RHVoice in Android's text-to-speech
 settings. Offline speech recognition needs a separate on-device Turkmen model.
 
-## Build the Kotlin APK
+## Build and download the Kotlin APK
 
-Open this directory in Android Studio, sync Gradle, then choose **Build APK(s)**.
-For the Python prototype, a Linux computer with Buildozer and Android build
-tools can run `buildozer android debug`; that APK is not the published build.
-Run `python3 -m unittest discover -s tests` for its platform-independent command
+Every push to `main` builds a debug APK with GitHub Actions. To download it,
+open the repository's **Actions** tab, choose the latest **Build Android APK**
+run, and download the **Ayna-Android-1.4** artifact. Extract the APK and open
+it on the Android phone to install. Android may ask you to allow installation
+from that browser or file manager. The artifact is retained for 30 days.
+
+The workflow can also be started manually from the **Actions** tab. For the
+Python prototype, a Linux computer with Buildozer and Android build tools can
+run `buildozer android debug`; that APK is not the published build. Run
+`python3 -m unittest discover -s tests` for its platform-independent command
 parser checks.
 
 ## Supported commands
