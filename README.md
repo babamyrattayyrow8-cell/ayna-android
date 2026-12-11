@@ -1,10 +1,9 @@
 # Aýna for Android
 
-The Android app is implemented in Python with Kivy (`main.py`) and packaged
-with Buildozer. The refreshed interface uses a dark violet theme, rounded
-message cards, quick-command buttons, and a dedicated voice status area. It
-handles Turkmen text commands locally, and offers on-device speech recognition
-when Android provides an offline model.
+The installable Android app is a native Kotlin app. The newer Python/Kivy
+prototype (`main.py`) is included as source, but is not the APK currently
+published. The app has a dark violet interface, quick actions, and a chat
+screen; commands are handled on the phone.
 
 Voice features do not request internet access. Offline Turkmen speech works
 only if the phone's speech services have a Turkmen offline recognition or voice
@@ -16,21 +15,23 @@ Speech output uses Android's selected text-to-speech engine. To use RHVoice,
 install its Turkmen voice and choose RHVoice in Android's text-to-speech
 settings. Offline speech recognition needs a separate on-device Turkmen model.
 
-## Build
+## Build the Kotlin APK
 
-On a Linux computer with Buildozer and Android build tools installed, run
-`buildozer android debug`. The APK is created under `bin/`. To test the
-platform-independent command parser, run `python3 -m unittest discover -s
-tests`.
+Open this directory in Android Studio, sync Gradle, then choose **Build APK(s)**.
+For the Python prototype, a Linux computer with Buildozer and Android build
+tools can run `buildozer android debug`; that APK is not the published build.
+Run `python3 -m unittest discover -s tests` for its platform-independent command
+parser checks.
 
 ## Supported commands
 
-The app can tell the time, open the alarm clock, search contacts, open a call
-in the dialer for confirmation, open an SMS draft for confirmation, launch Mi
-Video/Mi Music/camera/gallery, send next/previous media keys, report battery
+The app can tell the time, open the alarm clock, search contacts, open a call in
+the dialer for confirmation, open an SMS draft for confirmation, launch
+Mi Video/Mi Music/camera/gallery, send next/previous media keys, report battery
 and network state, adjust screen brightness after special permission, and
-listen through Android's on-device speech recognizer. SMS is never sent
-automatically. It does not request internet access.
+listen through Android's on-device speech recognizer. It can write a short
+Turkmen rhyme locally. SMS is not sent automatically; the user reviews and
+sends it in the messaging app. The app does not request internet access.
 
 Mi Video and media controls work only if the corresponding phone app responds
 to Android launch intents and media keys. Contact, microphone, and brightness

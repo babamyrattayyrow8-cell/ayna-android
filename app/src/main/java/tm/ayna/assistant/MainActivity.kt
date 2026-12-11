@@ -4,19 +4,18 @@ import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.content.pm.PackageManager
 import android.os.Bundle
 import android.net.Uri
 import android.content.Context
-import android.content.ContentResolver
-import android.database.Cursor
 import android.provider.ContactsContract
 import android.provider.AlarmClock
 import android.provider.Settings
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.os.BatteryManager
-import android.os.PowerManager
 import android.view.Gravity
 import android.view.ViewGroup
 import android.view.WindowInsets
@@ -41,78 +40,83 @@ class MainActivity : Activity() {
     private var speechRecognizer: SpeechRecognizer? = null
     private var textToSpeech: TextToSpeech? = null
     private var offlineTurkmenVoiceAvailable = false
-    private var rhvoiceEnginePackage: String? = null
+    private var pendingContactName: String? = null
+    private var pendingContactCall = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(24, 28, 24, 16)
+            setPadding(dp(20), dp(18), dp(20), dp(12))
             setBackgroundColor(Color.rgb(21, 18, 31))
         }
 
         val title = TextView(this).apply {
             text = "Aýna"
-            textSize = 28f
-            setTextColor(Color.rgb(65, 45, 100))
-            setTypeface(typeface, android.graphics.Typeface.BOLD)
+            textSize = 27f
+            setTextColor(Color.rgb(246, 241, 255))
+            setTypeface(typeface, Typeface.BOLD)
         }
         root.addView(title)
 
         val subtitle = TextView(this).apply {
-            text = "ŞAHsy türkmençe kömekçi"
+            text = "ŞAHSY TÜRKMENÇE KÖMEKÇI"
             textSize = 11f
-            setTextColor(Color.rgb(145, 137, 158))
+            setTextColor(Color.rgb(165, 153, 186))
+            setPadding(0, 0, 0, dp(12))
         }
         root.addView(subtitle)
 
-        val status = TextView(this).apply {
-            text = "INTERNET GEREK DAL"
+        voiceStatus = TextView(this).apply {
+            text = "OFFLINE • SES TAÝÝARLANÝAR"
             textSize = 10f
-            setTextColor(Color.rgb(88, 171, 130))
-            setPadding(0, 14, 0, 8)
+            setTextColor(Color.rgb(112, 211, 160))
+            setPadding(dp(12), dp(7), dp(12), dp(7))
+            background = roundedBackground(Color.rgb(34, 55, 47), dp(18))
         }
-        root.addView(status)
+        root.addView(voiceStatus, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT
+        ).apply { bottomMargin = dp(12) })
 
         val quickActions = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            setPadding(0, 4, 0, 12)
+            setPadding(0, 0, 0, dp(12))
         }
         listOf(
-            "SAGAT" to "Sagat näçe?",
-            "MULTIK" to "Aýna, multik çat",
-            "KÖMEK" to "Kömek"
+            "◷  SAGAT" to "Sagat näçe?",
+            "♫  MULTIK" to "Aýna, multik çat",
+            "✦  KÖMEK" to "Kömek"
         ).forEach { (label, command) ->
             quickActions.addView(Button(this).apply {
                 text = label
                 textSize = 11f
-                setTextColor(Color.rgb(238, 232, 248))
-                setBackgroundColor(Color.rgb(56, 43, 78))
-                setPadding(10, 8, 10, 8)
+                isAllCaps = false
+                setTextColor(Color.rgb(238, 229, 255))
+                background = roundedBackground(Color.rgb(54, 41, 78), dp(14))
+                setPadding(dp(7), dp(8), dp(7), dp(8))
                 setOnClickListener {
                     input.setText(command)
                     submitMessage()
                 }
             }, LinearLayout.LayoutParams(
                 0,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
+                dp(42),
                 1f
-            ).apply { marginEnd = 8 })
+            ).apply { marginEnd = dp(7) })
         }
         root.addView(quickActions)
 
-        voiceStatus = TextView(this).apply {
-            text = "Offline türkmençe ses barlanýar..."
-            textSize = 13f
-            setTextColor(Color.rgb(90, 85, 100))
+        val scroll = ScrollView(this).apply {
+            isFillViewport = true
+            clipToPadding = false
+            setPadding(0, 0, 0, dp(8))
+            overScrollMode = android.view.View.OVER_SCROLL_NEVER
         }
-        root.addView(voiceStatus)
-
-        val scroll = ScrollView(this)
         messages = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(0, 20, 0, 16)
+            setPadding(0, dp(8), 0, dp(16))
         }
         scroll.addView(messages)
         root.addView(
@@ -127,12 +131,17 @@ class MainActivity : Activity() {
         val controls = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(8), dp(4), dp(4), dp(4))
+            background = roundedBackground(Color.rgb(39, 34, 51), dp(20))
         }
         input = EditText(this).apply {
-            hint = "Habaryňyzy ýazyň"
-            setHintTextColor(Color.rgb(150, 143, 163))
-            setTextColor(Color.rgb(245, 242, 250))
+            hint = "Habaryňyzy ýazyň..."
+            textSize = 15f
+            setHintTextColor(Color.rgb(165, 155, 181))
+            setTextColor(Color.rgb(246, 242, 252))
             setSingleLine(true)
+            setPadding(dp(12), dp(8), dp(8), dp(8))
+            background = null
             imeOptions = EditorInfo.IME_ACTION_SEND
             setOnEditorActionListener { _, actionId, _ ->
                 if (actionId == EditorInfo.IME_ACTION_SEND) {
@@ -148,15 +157,28 @@ class MainActivity : Activity() {
             LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         )
         controls.addView(Button(this).apply {
-            text = "Ugrat"
+            text = "➤"
+            textSize = 17f
+            isAllCaps = false
+            setTextColor(Color.WHITE)
+            background = roundedBackground(Color.rgb(105, 74, 160), dp(16))
+            contentDescription = "Habary ugrat"
             setOnClickListener { submitMessage() }
+        }, LinearLayout.LayoutParams(dp(46), dp(44)).apply {
+            marginEnd = dp(5)
         })
         controls.addView(Button(this).apply {
-            text = "Diňle"
+            text = "🎙"
+            textSize = 16f
+            isAllCaps = false
+            setTextColor(Color.WHITE)
+            background = roundedBackground(Color.rgb(47, 127, 91), dp(16))
+            contentDescription = "Ses bilen diňle"
             setOnClickListener { startOfflineListening() }
-        })
+        }, LinearLayout.LayoutParams(dp(46), dp(44)))
         root.addView(controls)
         setContentView(root)
+        window.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         root.setOnApplyWindowInsetsListener { view, insets ->
             val systemBars = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
                 insets.getInsets(WindowInsets.Type.systemBars())
@@ -165,40 +187,24 @@ class MainActivity : Activity() {
             }
             val top = systemBars?.top ?: insets.systemWindowInsetTop
             val bottom = systemBars?.bottom ?: insets.systemWindowInsetBottom
-            view.setPadding(24, 28 + top, 24, 16 + bottom)
+            view.setPadding(dp(20), dp(18) + top, dp(20), dp(12) + bottom)
             insets
         }
         root.requestApplyInsets()
         initializeOfflineSpeech()
-        requestAppPermissions()
-        addMessage("Salam! Men Aýna. Häzir sagady aýdyp ýa-da budilnik goýup bilerin.", fromUser = false)
+        addMessage("Salam! Men Aýna. Buýruklary ýazyp ýa-da mikrofony basyp aýdyp bilersiňiz.", fromUser = false)
     }
 
-    private fun requestAppPermissions() {
-        val needed = mutableListOf<String>()
-        val permissionNames = arrayOf(
-            android.Manifest.permission.RECORD_AUDIO,
-            android.Manifest.permission.READ_CONTACTS,
-            android.Manifest.permission.READ_SMS,
-            android.Manifest.permission.RECEIVE_SMS,
-            android.Manifest.permission.POST_NOTIFICATIONS
-        )
-        for (permission in permissionNames) {
-            if (checkSelfPermission(permission) != PackageManager.PERMISSION_GRANTED) {
-                needed.add(permission)
-            }
+    private fun dp(value: Int): Int =
+        (value * resources.displayMetrics.density + 0.5f).toInt()
+
+    private fun roundedBackground(color: Int, radius: Int): GradientDrawable =
+        GradientDrawable().apply {
+            setColor(color)
+            cornerRadius = radius.toFloat()
         }
-        if (needed.isNotEmpty()) {
-            requestPermissions(needed.toTypedArray(), REQUEST_APP_PERMISSIONS)
-        }
-    }
 
     private fun initializeOfflineSpeech() {
-        rhvoiceEnginePackage = packageManager
-            .queryIntentActivities(Intent("android.intent.action.TTS_SERVICE"), 0)
-            .map { it.activityInfo.packageName }
-            .firstOrNull { it.contains("rhvoice", ignoreCase = true) }
-
         textToSpeech = TextToSpeech(this, { status ->
             if (status != TextToSpeech.SUCCESS) {
                 voiceStatus.text = "Offline türkmençe ses hyzmaty elýeterli däl."
@@ -209,19 +215,24 @@ class MainActivity : Activity() {
             val turkmenVoice = engine.voices?.firstOrNull {
                 it.locale.language == "tk" && !it.isNetworkConnectionRequired
             }
-            if (turkmenVoice == null) {
-                offlineTurkmenVoiceAvailable = false
-                voiceStatus.text = "Offline türkmençe ses modeli telefonda tapylmady."
-            } else {
+            val languageStatus = engine.setLanguage(Locale.forLanguageTag("tk-TM"))
+            if (turkmenVoice != null) {
                 engine.voice = turkmenVoice
+            }
+            if (languageStatus == TextToSpeech.LANG_MISSING_DATA ||
+                languageStatus == TextToSpeech.LANG_NOT_SUPPORTED
+            ) {
+                offlineTurkmenVoiceAvailable = false
+                voiceStatus.text = "Türkmençe ses ýok. RHVoice sazlamalarynda türkmençe sesi saýlaň."
+            } else {
                 offlineTurkmenVoiceAvailable = true
-                voiceStatus.text = if (rhvoiceEnginePackage != null) {
-                    "RHVoice türkmençe offline sesi taýýar."
+                voiceStatus.text = if (engine.defaultEngine?.contains("rhvoice", ignoreCase = true) == true) {
+                    "RHVoice türkmençe sesi taýýar."
                 } else {
-                    "Türkmençe offline ses taýýar."
+                    "Türkmençe ses taýýar."
                 }
             }
-        }, rhvoiceEnginePackage)
+        })
     }
 
     private fun startOfflineListening() {
@@ -283,8 +294,16 @@ class MainActivity : Activity() {
         grantResults: IntArray
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == REQUEST_APP_PERMISSIONS) {
-            addMessage("Telefondaky rugsatlar täzelendi. Kontakt, bildiriş we jaň funksiýalary üçin gerekli rugsatlary tassykladyň.", fromUser = false)
+        if (requestCode == REQUEST_CONTACT_PERMISSION) {
+            val name = pendingContactName
+            val shouldCall = pendingContactCall
+            pendingContactName = null
+            pendingContactCall = false
+            if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED && name != null) {
+                findContact(name, shouldCall)
+            } else {
+                addMessage("Kontakt gözlemek üçin kontakt rugsadyny bermeli.", fromUser = false)
+            }
         }
         if (requestCode == REQUEST_AUDIO_PERMISSION &&
             grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED
@@ -316,24 +335,23 @@ class MainActivity : Activity() {
             normalized.startsWith("jaň") -> handleCallCommand(text)
             normalized.startsWith("kontakty") || normalized.startsWith("kontakt") -> findContact(text)
             normalized.contains("sms") || normalized.contains("sms ugrat") -> handleSmsCommand(text)
+            normalized.contains("täze aýdym ýazaly") ||
+                normalized.contains("rifma tapyp ber") ->
+                writeSongOrRhyme(text)
             normalized.contains("batareýa") || normalized.contains("zarýad") -> reportBattery()
             normalized.contains("internet") || normalized.contains("wifi") || normalized.contains("wi-fi") -> reportNetwork()
             normalized.contains("ekranyň ýagtylygyny") || normalized.contains("ýagtylygy") -> handleBrightness(normalized)
             normalized.contains("köne") && normalized.contains("internet") -> reportNetwork()
+            normalized.contains("öňe geçir") || normalized.contains("indiki bölüme") -> controlMultik(android.view.KeyEvent.KEYCODE_MEDIA_NEXT, "Multik öňe geçirildi")
+            normalized.contains("yza geçir") || normalized.contains("öňki bölüme") -> controlMultik(android.view.KeyEvent.KEYCODE_MEDIA_PREVIOUS, "Multik yza geçirildi")
             normalized.contains("mi video") || normalized.contains("multik çat") -> openApp("com.miui.videoplayer", "Mi Video")
-            normalized.contains("öňe geçir") || normalized.contains("indiki bölüme") -> controlMultik(android.view.KeyEvent.KEYCODE_MEDIA_NEXT, "Multifi öňe geçirýärin")
-            normalized.contains("yza geçir") || normalized.contains("öňki bölüme") -> controlMultik(android.view.KeyEvent.KEYCODE_MEDIA_PREVIOUS, "Multifi yza gaýtarýaryn")
-            normalized.contains("mi music") || normalized.contains("aýdym") -> openApp("com.miui.player", "Mi Music")
-            normalized.contains("kamera") -> openApp("com.android.camera", "Kamera")
-            normalized.contains("kamera aç") -> openCamera()
+            normalized.contains("mi music") || normalized.contains("aýdym aç") -> openApp("com.miui.player", "Mi Music")
+            normalized.contains("kamera") -> openCamera()
             normalized.contains("galereýa") || normalized.contains("surat") -> openApp("com.miui.gallery", "Galereýa")
             normalized.contains("nädip") || normalized.contains("kömek") -> showHelp()
             normalized == "ýok" -> addMessage("Aý bolýar, özüň bilýäň.", fromUser = false)
-            normalized.contains("täze aýdym ýazaly") ||
-                normalized.contains("rifma tapyp ber") ->
-                addMessage("Haýsy tema ýa-da söz üçin bent we rifma gerek?", fromUser = false)
-            normalized.contains("multik çat") ->
-                addMessage("Multik goýmak üçin Mi Video programmasyny açyň. Bu wersiýa entek beýleki programmalary dolandyrmaýar.", fromUser = false)
+            normalized.contains("aw-aw") || normalized.contains("haýwan sesi") ->
+                addMessage("Aw-aw! Mu-u! Miýaw! Haýsysyny ýene eşitmek isleýärsiň, balajyk?", fromUser = false)
             normalized == "öçür" ->
                 addMessage("Ekrany gulplamak üçin ýörite Android rugsady gerek; bu wersiýada entek elýeterli däl.", fromUser = false)
             else ->
@@ -359,11 +377,16 @@ class MainActivity : Activity() {
             .replace(Regex("""(?i)^\s*(jaň\s*et)\s*"""), "")
             .trim()
         if (name.isEmpty()) {
-            addMessage("Käniň adyny ýazyň.", fromUser = false)
+            addMessage("Kontaktyň adyny ýazyň.", fromUser = false)
             return
         }
         if (checkSelfPermission(android.Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
-            addMessage("Kontakt gözlemek üçin «Kontaktlary oka» rugsady gerek.", fromUser = false)
+            pendingContactName = name
+            pendingContactCall = callAfterFind
+            requestPermissions(
+                arrayOf(android.Manifest.permission.READ_CONTACTS),
+                REQUEST_CONTACT_PERMISSION
+            )
             return
         }
         var foundName: String? = null
@@ -391,7 +414,7 @@ class MainActivity : Activity() {
             return
         }
         addMessage("$foundName — $foundNumber", fromUser = false)
-        if (callAfterFind) openDialer(foundNumber!!)
+        if (callAfterFind) openDialer(foundNumber.orEmpty())
     }
 
     private fun handleSmsCommand(text: String) {
@@ -402,21 +425,36 @@ class MainActivity : Activity() {
             addMessage("SMS ugratmak üçin belgini, soňra iki noqtadan soň habary ýazyň.", fromUser = false)
             return
         }
-        if (checkSelfPermission(android.Manifest.permission.SEND_SMS) != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(arrayOf(android.Manifest.permission.SEND_SMS), REQUEST_SMS_PERMISSION)
-            addMessage("SMS ugratmak üçin rugsat gerek.", fromUser = false)
-            return
-        }
         if (messagePart.isBlank() || messagePart == text) {
             addMessage("Sms habaryny hem ýazyň: «SMS 99999999: Salam».", fromUser = false)
             return
         }
         try {
-            android.telephony.SmsManager.getDefault().sendTextMessage(phoneMatch, null, messagePart, null, null)
-            addMessage("SMS habar $phoneMatch belgisine iberildi.", fromUser = false)
-        } catch (_: Exception) {
-            addMessage("SMS iberip bolmady.", fromUser = false)
+            val intent = Intent(Intent.ACTION_SENDTO).apply {
+                data = Uri.fromParts("smsto", phoneMatch, null)
+                putExtra("sms_body", messagePart)
+            }
+            startActivity(intent)
+            addMessage("SMS taýýarlanyldy. Ibermezden öň habary barlaň.", fromUser = false)
+        } catch (_: ActivityNotFoundException) {
+            addMessage("SMS programmasy tapylmady.", fromUser = false)
         }
+    }
+
+    private fun writeSongOrRhyme(text: String) {
+        val topic = text
+            .replace(Regex("""(?i)täze aýdym ýazaly"""), "")
+            .replace(Regex("""(?i)rifma tapyp ber"""), "")
+            .trim()
+            .ifBlank { "arzuw" }
+        addMessage(
+            "Ine, «$topic» barada gysga bent:\n" +
+                "$topic kalbymda ýakymly owaz,\n" +
+                "Umyt bolup açylýar täze bir ýaz.\n" +
+                "Ýoluň uzak bolsa-da, ynam bilen ýöre,\n" +
+                "Her täze gün bagt getirer ýüregiňe.",
+            fromUser = false
+        )
     }
 
     private fun reportBattery() {
@@ -491,16 +529,16 @@ class MainActivity : Activity() {
 
     private fun controlMultik(keyCode: Int, confirmation: String) {
         val intent = Intent(Intent.ACTION_MEDIA_BUTTON).apply {
-            putExtra(
-                Intent.EXTRA_KEY_EVENT,
-                android.view.KeyEvent(
-                    android.view.KeyEvent.ACTION_DOWN,
-                    keyCode
-                )
-            )
+            addFlags(Intent.FLAG_RECEIVER_FOREGROUND)
         }
-        sendOrderedBroadcast(intent, null)
-        addMessage("$confirmation.", fromUser = false)
+        listOf(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.ACTION_UP).forEach { action ->
+            intent.putExtra(
+                Intent.EXTRA_KEY_EVENT,
+                android.view.KeyEvent(action, keyCode)
+            )
+            sendOrderedBroadcast(intent, null)
+        }
+        addMessage(confirmation, fromUser = false)
     }
 
     private fun showHelp() {
@@ -555,21 +593,25 @@ class MainActivity : Activity() {
         }
         val bubble = TextView(this).apply {
             this.text = text
-            textSize = 16f
+            textSize = 15f
             setTextColor(Color.rgb(244, 241, 249))
-            setPadding(16, 12, 16, 12)
-            setBackgroundColor(
-                if (fromUser) Color.rgb(82, 65, 116) else Color.rgb(42, 36, 55)
+            setPadding(dp(15), dp(11), dp(15), dp(11))
+            background = roundedBackground(
+                if (fromUser) Color.rgb(82, 65, 116) else Color.rgb(42, 36, 55),
+                dp(18)
             )
         }
         val params = LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT,
             ViewGroup.LayoutParams.WRAP_CONTENT
         ).apply {
-            bottomMargin = 12
+            bottomMargin = dp(9)
             gravity = if (fromUser) Gravity.END else Gravity.START
         }
         messages.addView(bubble, params)
+        messages.post {
+            (messages.parent as? ScrollView)?.fullScroll(android.view.View.FOCUS_DOWN)
+        }
     }
 
     override fun onDestroy() {
@@ -581,7 +623,6 @@ class MainActivity : Activity() {
 
     companion object {
         private const val REQUEST_AUDIO_PERMISSION = 1001
-        private const val REQUEST_APP_PERMISSIONS = 1002
-        private const val REQUEST_SMS_PERMISSION = 1003
+        private const val REQUEST_CONTACT_PERMISSION = 1002
     }
 }
