@@ -1,8 +1,10 @@
 package tm.ayna.assistant
 
 import android.app.Activity
+import android.content.BroadcastReceiver
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.content.IntentFilter
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -42,6 +44,29 @@ class MainActivity : Activity() {
     private var offlineTurkmenVoiceAvailable = false
     private var pendingContactName: String? = null
     private var pendingContactCall = false
+    private var listeningForHeadsetCommand = false
+    private val headsetReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (intent.action == Intent.ACTION_HEADSET_PLUG &&
+                intent.getIntExtra("state", 0) == 1
+            ) {
+                listeningForHeadsetCommand = true
+                voiceStatus.text = "Nauşnik birikdirildi. Sesli buýruk barada."
+                startOfflineListening()
+            }
+            if (intent.action == Intent.ACTION_MEDIA_BUTTON) {
+                val event = intent.getParcelableExtra<android.view.KeyEvent>(Intent.EXTRA_KEY_EVENT)
+                if (event?.keyCode == android.view.KeyEvent.KEYCODE_HEADSETHOOK ||
+                    event?.keyCode == android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE
+                ) {
+                    if (event.action == android.view.KeyEvent.ACTION_UP) {
+                        listeningForHeadsetCommand = true
+                        startOfflineListening()
+                    }
+                }
+            }
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -195,6 +220,24 @@ class MainActivity : Activity() {
         addMessage("Salam! Men Aýna. Buýruklary ýazyp ýa-da mikrofony basyp aýdyp bilersiňiz.", fromUser = false)
     }
 
+    override fun onStart() {
+        super.onStart()
+        val headsetFilter = IntentFilter().apply {
+            addAction(Intent.ACTION_HEADSET_PLUG)
+            addAction(Intent.ACTION_MEDIA_BUTTON)
+        }
+        registerReceiver(headsetReceiver, headsetFilter)
+    }
+
+    override fun onStop() {
+        try {
+            unregisterReceiver(headsetReceiver)
+        } catch (_: IllegalArgumentException) {
+            // The receiver is already unregistered.
+        }
+        super.onStop()
+    }
+
     private fun dp(value: Int): Int =
         (value * resources.displayMetrics.density + 0.5f).toInt()
 
@@ -317,15 +360,25 @@ class MainActivity : Activity() {
     private fun submitMessage() {
         val text = input.text.toString().trim()
         if (text.isEmpty()) return
+        val cleaned = removeWakeWord(text)
         input.text.clear()
-        addMessage(text, fromUser = true)
-        respond(text)
+        addMessage(cleaned, fromUser = true)
+        respond(cleaned)
     }
+
+    private fun removeWakeWord(text: String): String =
+        text.replace(Regex("""(?i)^\s*(aýna|ayna)[,\s]*"""), "").trim().ifBlank { text.trim() }
 
     private fun respond(text: String) {
         val normalized = text.toLowerCase(Locale.ROOT)
         when {
             normalized == "aşkim" -> addMessage("How janym", fromUser = false)
+            normalized.matches(Regex("""^(salam|salam ayna|hoş geldiň|hello|hi)$""")) ->
+                addMessage("Salam! Men Aýna. Näme kömek edip bilerin?", fromUser = false)
+            normalized.contains("haýsen") && normalized.contains("gije") ->
+                addMessage("Men saklanýan telefon kömekçisi — internet bilen däl-de, diňe şu telefonda işleýärin.", fromUser = false)
+            normalized.contains("seni kim döretdi") || normalized.contains("kim ýasady") ->
+                addMessage("Meni türkmençe telefon kömekçisi bolmak üçin bu projektde döredilen.", fromUser = false)
             normalized.contains("sagat näçe") || normalized == "wagt" -> {
                 val time = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
                 addMessage("Häzir sagat $time.", fromUser = false)
@@ -355,7 +408,10 @@ class MainActivity : Activity() {
             normalized == "öçür" ->
                 addMessage("Ekrany gulplamak üçin ýörite Android rugsady gerek; bu wersiýada entek elýeterli däl.", fromUser = false)
             else ->
-                addMessage("Muny häzir ýerine ýetirip bilemok. Bu başlangyç wersiýada sagat, budilnik we belgini jaň panelinde açmak işleýär.", fromUser = false)
+                addMessage(
+                    "«$text» barada dogry jogap bermek üçin bu offline wersiýada täze sözlemiň aňy çäkli. Telefon buýrugy üçin kömek düwmesine basyp, goldanýan gysga buýruklary görüp bilersiňiz.",
+                    fromUser = false
+                )
         }
     }
 

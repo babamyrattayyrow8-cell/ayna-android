@@ -11,6 +11,11 @@ model installed. The app reports when a local Turkmen text-to-speech voice is
 missing; recognition may likewise fail if the device has no Turkmen offline
 model.
 
+The app accepts an optional **“Aýna”** wake word in text and in recognized
+speech. A connected wired headset or a headset play/headset-button press opens
+the microphone listener on supported Android devices. The listener always uses
+the on-device recognition service and never sends audio to a network service.
+
 Speech output uses Android's selected text-to-speech engine. To use RHVoice,
 install its Turkmen voice and choose RHVoice in Android's text-to-speech
 settings. Offline speech recognition needs a separate on-device Turkmen model.

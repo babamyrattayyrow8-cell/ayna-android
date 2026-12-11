@@ -3,6 +3,11 @@
 import re
 
 
+def remove_wake_word(text):
+    """Remove the optional Ayna wake word while preserving the command."""
+    return re.sub(r"(?i)^\s*(?:aýna|ayna)[,\s]*", "", text).strip()
+
+
 def parse_alarm_time(text):
     match = re.search(r"(?<!\d)(\d{1,2})(?::(\d{2}))?(?!\d)", text)
     if not match:
@@ -16,6 +21,7 @@ def parse_alarm_time(text):
 
 def parse_command(text):
     """Return a simple command tuple so command parsing can be tested offline."""
+    text = remove_wake_word(text)
     normalized = text.strip().lower()
     if normalized == "aşkim":
         return "reply", "How janym"

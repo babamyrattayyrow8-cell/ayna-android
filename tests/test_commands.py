@@ -1,9 +1,13 @@
 import unittest
 
-from commands import parse_alarm_time, parse_command
+from commands import parse_alarm_time, parse_command, remove_wake_word
 
 
 class CommandParsingTests(unittest.TestCase):
+    def test_wake_word(self):
+        self.assertEqual(remove_wake_word("Aýna, sagat näçe?"), "sagat näçe?")
+        self.assertEqual(parse_command("Aýna jaň et Annagül"), ("call", "Annagül"))
+
     def test_alarm_time_validation(self):
         self.assertEqual(parse_alarm_time("budilnik 7:30"), (7, 30))
         self.assertEqual(parse_alarm_time("budilnik 7"), (7, 0))
