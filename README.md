@@ -1,9 +1,10 @@
 # Aýna for Android
 
-A small native Android starter app with a Turkmen chat screen. It can tell the
-current time, open the system alarm screen with a requested time, open a phone
-number in the dialer for the user to confirm, and request on-device speech
-recognition and text-to-speech.
+The Android app is implemented in Python with Kivy (`main.py`) and packaged
+with Buildozer. The refreshed interface uses a dark violet theme, rounded
+message cards, quick-command buttons, and a dedicated voice status area. It
+handles Turkmen text commands locally, and offers on-device speech recognition
+when Android provides an offline model.
 
 Voice features do not request internet access. Offline Turkmen speech works
 only if the phone's speech services have a Turkmen offline recognition or voice
@@ -11,22 +12,27 @@ model installed. The app reports when a local Turkmen text-to-speech voice is
 missing; recognition may likewise fail if the device has no Turkmen offline
 model.
 
-If RHVoice is installed and includes a Turkmen voice, the app automatically
-detects an RHVoice text-to-speech engine and prefers it when both RHVoice and
-another Turkmen voice are available. RHVoice still needs the Turkmen voice and
-language files installed from within RHVoice.
+Speech output uses Android's selected text-to-speech engine. To use RHVoice,
+install its Turkmen voice and choose RHVoice in Android's text-to-speech
+settings. Offline speech recognition needs a separate on-device Turkmen model.
 
 ## Build
 
-Open this directory in Android Studio and sync the Gradle project. Build and
-install the `app` configuration on an Android device (Android 8.0 or newer).
+On a Linux computer with Buildozer and Android build tools installed, run
+`buildozer android debug`. The APK is created under `bin/`. To test the
+platform-independent command parser, run `python3 -m unittest discover -s
+tests`.
 
-## Current limits
+## Supported commands
 
-This app uses Android system permissions and dialogs for contacts, calls, SMS,
-alarms, microphone access, camera access, brightness, and notifications.
-Android restrictions prevent an app from freely locking the screen or reading
-every notification without an additional user-enabled service/permission.
-Calls use the Android dialer and require confirmation. The Turkmen speech
-experience depends on the RHVoice voice or another Turkmen speech model installed
-on the device.
+The app can tell the time, open the alarm clock, search contacts, open a call
+in the dialer for confirmation, open an SMS draft for confirmation, launch Mi
+Video/Mi Music/camera/gallery, send next/previous media keys, report battery
+and network state, adjust screen brightness after special permission, and
+listen through Android's on-device speech recognizer. SMS is never sent
+automatically. It does not request internet access.
+
+Mi Video and media controls work only if the corresponding phone app responds
+to Android launch intents and media keys. Contact, microphone, and brightness
+features require the relevant Android permission. It does not read all
+notifications or lock the screen.

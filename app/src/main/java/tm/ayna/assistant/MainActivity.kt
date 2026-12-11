@@ -49,15 +49,58 @@ class MainActivity : Activity() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(24, 28, 24, 16)
-            setBackgroundColor(Color.rgb(248, 246, 252))
+            setBackgroundColor(Color.rgb(21, 18, 31))
         }
 
         val title = TextView(this).apply {
             text = "Aýna"
             textSize = 28f
             setTextColor(Color.rgb(65, 45, 100))
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
         }
         root.addView(title)
+
+        val subtitle = TextView(this).apply {
+            text = "ŞAHsy türkmençe kömekçi"
+            textSize = 11f
+            setTextColor(Color.rgb(145, 137, 158))
+        }
+        root.addView(subtitle)
+
+        val status = TextView(this).apply {
+            text = "INTERNET GEREK DAL"
+            textSize = 10f
+            setTextColor(Color.rgb(88, 171, 130))
+            setPadding(0, 14, 0, 8)
+        }
+        root.addView(status)
+
+        val quickActions = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(0, 4, 0, 12)
+        }
+        listOf(
+            "SAGAT" to "Sagat näçe?",
+            "MULTIK" to "Aýna, multik çat",
+            "KÖMEK" to "Kömek"
+        ).forEach { (label, command) ->
+            quickActions.addView(Button(this).apply {
+                text = label
+                textSize = 11f
+                setTextColor(Color.rgb(238, 232, 248))
+                setBackgroundColor(Color.rgb(56, 43, 78))
+                setPadding(10, 8, 10, 8)
+                setOnClickListener {
+                    input.setText(command)
+                    submitMessage()
+                }
+            }, LinearLayout.LayoutParams(
+                0,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                1f
+            ).apply { marginEnd = 8 })
+        }
+        root.addView(quickActions)
 
         voiceStatus = TextView(this).apply {
             text = "Offline türkmençe ses barlanýar..."
@@ -87,6 +130,8 @@ class MainActivity : Activity() {
         }
         input = EditText(this).apply {
             hint = "Habaryňyzy ýazyň"
+            setHintTextColor(Color.rgb(150, 143, 163))
+            setTextColor(Color.rgb(245, 242, 250))
             setSingleLine(true)
             imeOptions = EditorInfo.IME_ACTION_SEND
             setOnEditorActionListener { _, actionId, _ ->
@@ -276,6 +321,8 @@ class MainActivity : Activity() {
             normalized.contains("ekranyň ýagtylygyny") || normalized.contains("ýagtylygy") -> handleBrightness(normalized)
             normalized.contains("köne") && normalized.contains("internet") -> reportNetwork()
             normalized.contains("mi video") || normalized.contains("multik çat") -> openApp("com.miui.videoplayer", "Mi Video")
+            normalized.contains("öňe geçir") || normalized.contains("indiki bölüme") -> controlMultik(android.view.KeyEvent.KEYCODE_MEDIA_NEXT, "Multifi öňe geçirýärin")
+            normalized.contains("yza geçir") || normalized.contains("öňki bölüme") -> controlMultik(android.view.KeyEvent.KEYCODE_MEDIA_PREVIOUS, "Multifi yza gaýtarýaryn")
             normalized.contains("mi music") || normalized.contains("aýdym") -> openApp("com.miui.player", "Mi Music")
             normalized.contains("kamera") -> openApp("com.android.camera", "Kamera")
             normalized.contains("kamera aç") -> openCamera()
@@ -442,6 +489,20 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun controlMultik(keyCode: Int, confirmation: String) {
+        val intent = Intent(Intent.ACTION_MEDIA_BUTTON).apply {
+            putExtra(
+                Intent.EXTRA_KEY_EVENT,
+                android.view.KeyEvent(
+                    android.view.KeyEvent.ACTION_DOWN,
+                    keyCode
+                )
+            )
+        }
+        sendOrderedBroadcast(intent, null)
+        addMessage("$confirmation.", fromUser = false)
+    }
+
     private fun showHelp() {
         addMessage("Sagat näçe? Budilnik goý 7:30. Jaň et Adyň. Kontakty Adyň tap. SMS 99999999: Salam. Batareýa. Internet. Ekranyň ýagtylygyny peselt ýa-da aç. Mi Video, Mi Music ýa-da Kamera aç.", fromUser = false)
     }
@@ -495,10 +556,10 @@ class MainActivity : Activity() {
         val bubble = TextView(this).apply {
             this.text = text
             textSize = 16f
-            setTextColor(Color.rgb(35, 32, 40))
+            setTextColor(Color.rgb(244, 241, 249))
             setPadding(16, 12, 16, 12)
             setBackgroundColor(
-                if (fromUser) Color.rgb(224, 214, 245) else Color.WHITE
+                if (fromUser) Color.rgb(82, 65, 116) else Color.rgb(42, 36, 55)
             )
         }
         val params = LinearLayout.LayoutParams(
