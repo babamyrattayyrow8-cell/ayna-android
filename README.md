@@ -13,6 +13,11 @@ model installed. The app reports when a local Turkmen text-to-speech voice is
 missing; recognition may likewise fail if the device has no Turkmen offline
 model.
 
+The app does not request the Android `INTERNET` permission. Local device
+commands, basic arithmetic, and a small set of built-in Turkmen facts and
+conversation replies work offline. It is not a bundled large language model:
+it cannot answer arbitrary questions or retrieve current web information.
+
 The app accepts an optional **“Aýna”** wake word in text and in recognized
 speech. A connected wired headset or a headset play/headset-button press opens
 the microphone listener on supported Android devices. The listener always uses

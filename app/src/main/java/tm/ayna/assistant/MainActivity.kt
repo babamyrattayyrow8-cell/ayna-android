@@ -115,7 +115,7 @@ class MainActivity : Activity() {
         ).apply { bottomMargin = dp(12) })
 
         voiceStatus = TextView(this).apply {
-            text = "♡  Offline ses taýýarlanýar"
+            text = "♡  Offline režim • internet gerek däl"
             textSize = 11f
             setTextColor(Color.rgb(248, 203, 222))
             setPadding(dp(12), dp(8), dp(12), dp(8))
@@ -447,11 +447,10 @@ class MainActivity : Activity() {
                 addMessage("Aw-aw! Mu-u! Miýaw! Haýsysyny ýene eşitmek isleýärsiň, balajyk?", fromUser = false)
             normalized == "öçür" ->
                 addMessage("Ekrany gulplamak üçin ýörite Android rugsady gerek; bu wersiýada entek elýeterli däl.", fromUser = false)
-            else ->
-                addMessage(
-                    "«$text» barada dogry jogap bermek üçin bu offline wersiýada täze sözlemiň aňy çäkli. Telefon buýrugy üçin kömek düwmesine basyp, goldanýan gysga buýruklary görüp bilersiňiz.",
-                    fromUser = false
-                )
+            else -> addMessage(
+                OfflineKnowledge.answer(text) ?: "Bu tema boýunça telefonda saklanan maglumatym ýok, ezizim. Men internetsiz işleýärin; sagat, jaň, kontakt, SMS, enjam buýruklary, ýönekeý hasap we käbir umumy maglumatlar bilen kömek edip bilýärin.",
+                fromUser = false
+            )
         }
     }
 
@@ -638,7 +637,7 @@ class MainActivity : Activity() {
     }
 
     private fun showHelp() {
-        addMessage("Ezizim, meniň bilen erkin gürrüň edip bilersiň ♡ Şeýle hem: sagat näçe, budilnik goý 7:30, jaň et Adyň, kontakty Adyň tap, SMS 99999999: Salam, batareýa, internet, ýagtylygy peselt, Mi Video ýa-da kamera aç.", fromUser = false)
+        addMessage("Ezizim, meniň bilen erkin gürrüň edip bilersiň ♡ Internetsiz hem sagat, budilnik, jaň, kontakt, SMS, batareýa we enjam buýruklary işleýär. «Hasapla 12×5» diýip synanyş ýa-da Türkmenistan, Gün ulgamy we suw barada sora. Jogaplarym telefonda saklanan maglumatlaryň çäginde.", fromUser = false)
     }
 
     private fun setAlarm(text: String) {
