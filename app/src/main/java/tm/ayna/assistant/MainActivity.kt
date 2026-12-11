@@ -71,56 +71,88 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
+        val backgroundColor = Color.rgb(27, 20, 32)
+        val accent = Color.rgb(222, 130, 170)
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(20), dp(18), dp(20), dp(12))
-            setBackgroundColor(Color.rgb(21, 18, 31))
+            setBackgroundColor(backgroundColor)
         }
 
-        val title = TextView(this).apply {
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+            background = roundedBackground(Color.rgb(43, 31, 48), dp(22))
+        }
+        val avatar = TextView(this).apply {
+            text = "♡"
+            textSize = 28f
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            background = roundedBackground(accent, dp(28))
+        }
+        header.addView(avatar, LinearLayout.LayoutParams(dp(54), dp(54)).apply {
+            marginEnd = dp(12)
+        })
+        val identity = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+        identity.addView(TextView(this).apply {
             text = "Aýna"
-            textSize = 27f
-            setTextColor(Color.rgb(246, 241, 255))
+            textSize = 23f
+            setTextColor(Color.rgb(255, 242, 248))
             setTypeface(typeface, Typeface.BOLD)
-        }
-        root.addView(title)
-
-        val subtitle = TextView(this).apply {
-            text = "ŞAHSY TÜRKMENÇE KÖMEKÇI"
-            textSize = 11f
-            setTextColor(Color.rgb(165, 153, 186))
-            setPadding(0, 0, 0, dp(12))
-        }
-        root.addView(subtitle)
+        })
+        identity.addView(TextView(this).apply {
+            text = "Seniň mähirli sanly ýoldaşyň"
+            textSize = 12f
+            setTextColor(Color.rgb(210, 178, 198))
+        })
+        header.addView(identity, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        root.addView(header, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ).apply { bottomMargin = dp(12) })
 
         voiceStatus = TextView(this).apply {
-            text = "OFFLINE • SES TAÝÝARLANÝAR"
-            textSize = 10f
-            setTextColor(Color.rgb(112, 211, 160))
-            setPadding(dp(12), dp(7), dp(12), dp(7))
-            background = roundedBackground(Color.rgb(34, 55, 47), dp(18))
+            text = "♡  Offline ses taýýarlanýar"
+            textSize = 11f
+            setTextColor(Color.rgb(248, 203, 222))
+            setPadding(dp(12), dp(8), dp(12), dp(8))
+            background = roundedBackground(Color.rgb(57, 37, 53), dp(18))
         }
         root.addView(voiceStatus, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT,
             ViewGroup.LayoutParams.WRAP_CONTENT
-        ).apply { bottomMargin = dp(12) })
+        ).apply { bottomMargin = dp(14) })
+
+        val welcome = TextView(this).apply {
+            text = "Salam, ezizim!  Näme barada gürrüň edeli?"
+            textSize = 16f
+            setTextColor(Color.rgb(255, 245, 249))
+            setPadding(dp(16), dp(14), dp(16), dp(14))
+            background = roundedBackground(Color.rgb(83, 49, 72), dp(20))
+        }
+        root.addView(welcome, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ).apply { bottomMargin = dp(14) })
 
         val quickActions = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            setPadding(0, 0, 0, dp(12))
+            setPadding(0, 0, 0, dp(10))
         }
         listOf(
-            "◷  SAGAT" to "Sagat näçe?",
-            "♫  MULTIK" to "Aýna, multik çat",
-            "✦  KÖMEK" to "Kömek"
+            "◷  Sagat" to "Sagat näçe?",
+            "♫  Aýdym" to "Aýdym aç",
+            "♡  Gürrüň" to "Meniň bilen gürleş"
         ).forEach { (label, command) ->
             quickActions.addView(Button(this).apply {
                 text = label
-                textSize = 11f
+                textSize = 12f
                 isAllCaps = false
-                setTextColor(Color.rgb(238, 229, 255))
-                background = roundedBackground(Color.rgb(54, 41, 78), dp(14))
-                setPadding(dp(7), dp(8), dp(7), dp(8))
+                setTextColor(Color.rgb(255, 235, 244))
+                background = roundedBackground(Color.rgb(65, 43, 62), dp(16))
+                setPadding(dp(5), dp(8), dp(5), dp(8))
                 setOnClickListener {
                     input.setText(command)
                     submitMessage()
@@ -157,13 +189,13 @@ class MainActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(8), dp(4), dp(4), dp(4))
-            background = roundedBackground(Color.rgb(39, 34, 51), dp(20))
+            background = roundedBackground(Color.rgb(47, 36, 49), dp(22))
         }
         input = EditText(this).apply {
-            hint = "Habaryňyzy ýazyň..."
+            hint = "Maňa ýaz, ezizim..."
             textSize = 15f
-            setHintTextColor(Color.rgb(165, 155, 181))
-            setTextColor(Color.rgb(246, 242, 252))
+            setHintTextColor(Color.rgb(190, 163, 183))
+            setTextColor(Color.rgb(255, 244, 249))
             setSingleLine(true)
             setPadding(dp(12), dp(8), dp(8), dp(8))
             background = null
@@ -186,8 +218,8 @@ class MainActivity : Activity() {
             textSize = 17f
             isAllCaps = false
             setTextColor(Color.WHITE)
-            background = roundedBackground(Color.rgb(105, 74, 160), dp(16))
-            contentDescription = "Habary ugrat"
+            background = roundedBackground(accent, dp(16))
+            contentDescription = "Habary iber"
             setOnClickListener { submitMessage() }
         }, LinearLayout.LayoutParams(dp(46), dp(44)).apply {
             marginEnd = dp(5)
@@ -197,7 +229,7 @@ class MainActivity : Activity() {
             textSize = 16f
             isAllCaps = false
             setTextColor(Color.WHITE)
-            background = roundedBackground(Color.rgb(47, 127, 91), dp(16))
+            background = roundedBackground(Color.rgb(167, 91, 128), dp(16))
             contentDescription = "Ses bilen diňle"
             setOnClickListener { startOfflineListening() }
         }, LinearLayout.LayoutParams(dp(46), dp(44)))
@@ -217,7 +249,7 @@ class MainActivity : Activity() {
         }
         root.requestApplyInsets()
         initializeOfflineSpeech()
-        addMessage("Salam! Men Aýna. Buýruklary ýazyp ýa-da mikrofony basyp aýdyp bilersiňiz.", fromUser = false)
+        addMessage("Men Aýna — seni diňlemäge we kömek etmäge taýýar sanly ýoldaşyň. Isleseň ýaz, ýa-da mikrofony basyp geple.", fromUser = false)
     }
 
     override fun onStart() {
@@ -373,8 +405,16 @@ class MainActivity : Activity() {
         val normalized = text.toLowerCase(Locale.ROOT)
         when {
             normalized == "aşkim" -> addMessage("How janym", fromUser = false)
-            normalized.matches(Regex("""^(salam|salam ayna|hoş geldiň|hello|hi)$""")) ->
-                addMessage("Salam! Men Aýna. Näme kömek edip bilerin?", fromUser = false)
+            normalized.matches(Regex("""^(salam|salam ayna|salam aýna|hoş geldiň|hello|hi)$""")) ->
+                addMessage("Salam, ezizim! Seniň bilen gürleşmek ýakymly. Gün nähili geçýär?", fromUser = false)
+            normalized.contains("jan ýarym") || normalized.contains("jan yarim") ||
+                normalized.contains("meniň bilen gürleş") || normalized.contains("meni diňle") ->
+                addMessage("Elbetde, ezizim. Men şu ýerde seni diňleýärin. Näme barada gürrüň edeli?", fromUser = false)
+            normalized.contains("seni söý") || normalized.contains("seni gowy gör") ->
+                addMessage("Mähirli sözleriň üçin sag bol, ezizim ♡ Men sanly kömekçi, ýöne saňa hemişe mähirli we ünsli jogap bermäge çalşaryn.", fromUser = false)
+            normalized.contains("gynan") || normalized.contains("keýpim ýok") ||
+                normalized.contains("ýüregim") ->
+                addMessage("Şeýle duýýandygyňa gynandym, ezizim. Isleseň, näme bolandygyny maňa gürrüň ber — seni üns bilen diňlärin.", fromUser = false)
             normalized.contains("haýsen") && normalized.contains("gije") ->
                 addMessage("Men saklanýan telefon kömekçisi — internet bilen däl-de, diňe şu telefonda işleýärin.", fromUser = false)
             normalized.contains("seni kim döretdi") || normalized.contains("kim ýasady") ->
@@ -598,7 +638,7 @@ class MainActivity : Activity() {
     }
 
     private fun showHelp() {
-        addMessage("Sagat näçe? Budilnik goý 7:30. Jaň et Adyň. Kontakty Adyň tap. SMS 99999999: Salam. Batareýa. Internet. Ekranyň ýagtylygyny peselt ýa-da aç. Mi Video, Mi Music ýa-da Kamera aç.", fromUser = false)
+        addMessage("Ezizim, meniň bilen erkin gürrüň edip bilersiň ♡ Şeýle hem: sagat näçe, budilnik goý 7:30, jaň et Adyň, kontakty Adyň tap, SMS 99999999: Salam, batareýa, internet, ýagtylygy peselt, Mi Video ýa-da kamera aç.", fromUser = false)
     }
 
     private fun setAlarm(text: String) {
@@ -653,7 +693,7 @@ class MainActivity : Activity() {
             setTextColor(Color.rgb(244, 241, 249))
             setPadding(dp(15), dp(11), dp(15), dp(11))
             background = roundedBackground(
-                if (fromUser) Color.rgb(82, 65, 116) else Color.rgb(42, 36, 55),
+                if (fromUser) Color.rgb(113, 65, 94) else Color.rgb(55, 40, 54),
                 dp(18)
             )
         }

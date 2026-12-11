@@ -2,8 +2,10 @@
 
 The installable Android app is a native Kotlin app. The newer Python/Kivy
 prototype (`main.py`) is included as source, but is not the APK currently
-published. The app has a dark violet interface, quick actions, and a chat
-screen; commands are handled on the phone.
+published. The app has a soft plum-and-rose interface, clear quick actions,
+and a chat screen; commands are handled on the phone. Aýna uses a warm,
+affectionate Turkmen companion tone while remaining transparent that it is a
+digital assistant.
 
 Voice features do not request internet access. Offline Turkmen speech works
 only if the phone's speech services have a Turkmen offline recognition or voice
