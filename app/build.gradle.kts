@@ -11,7 +11,7 @@ android {
         applicationId = "tm.ayna.assistant"
         minSdk = 26
         targetSdk = 34
-        versionCode = 4
-        versionName = "1.4"
+        versionCode = 6
+        versionName = "1.6"
     }
 }

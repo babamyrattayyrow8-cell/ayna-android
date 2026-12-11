@@ -1,6 +1,7 @@
 package tm.ayna.assistant
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.BroadcastReceiver
 import android.content.ActivityNotFoundException
 import android.content.Intent
@@ -18,10 +19,12 @@ import android.provider.Settings
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.os.BatteryManager
+import android.provider.SearchManager
 import android.view.Gravity
 import android.view.ViewGroup
 import android.view.WindowInsets
 import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
@@ -31,11 +34,18 @@ import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import android.util.Log
+import org.json.JSONException
+import org.json.JSONObject
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URL
 import java.util.Locale
 import java.text.SimpleDateFormat
 import java.util.Date
 
 class MainActivity : Activity() {
+    private lateinit var localMemory: LocalMemory
     private lateinit var messages: LinearLayout
     private lateinit var input: EditText
     private lateinit var voiceStatus: TextView
@@ -70,6 +80,7 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        localMemory = LocalMemory(this)
 
         val backgroundColor = Color.rgb(27, 20, 32)
         val accent = Color.rgb(222, 130, 170)
@@ -144,7 +155,7 @@ class MainActivity : Activity() {
         listOf(
             "◷  Sagat" to "Sagat näçe?",
             "♫  Aýdym" to "Aýdym aç",
-            "♡  Gürrüň" to "Meniň bilen gürleş"
+            "✎  Bellik" to NOTE_ACTION
         ).forEach { (label, command) ->
             quickActions.addView(Button(this).apply {
                 text = label
@@ -154,8 +165,16 @@ class MainActivity : Activity() {
                 background = roundedBackground(Color.rgb(65, 43, 62), dp(16))
                 setPadding(dp(5), dp(8), dp(5), dp(8))
                 setOnClickListener {
-                    input.setText(command)
-                    submitMessage()
+                    if (command == NOTE_ACTION) {
+                        input.setText("Bellik et ")
+                        input.setSelection(input.text.length)
+                        input.requestFocus()
+                        (getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager)
+                            .showSoftInput(input, InputMethodManager.SHOW_IMPLICIT)
+                    } else {
+                        input.setText(command)
+                        submitMessage()
+                    }
                 }
             }, LinearLayout.LayoutParams(
                 0,
@@ -248,8 +267,10 @@ class MainActivity : Activity() {
             insets
         }
         root.requestApplyInsets()
+        restoreMessages()
         initializeOfflineSpeech()
-        addMessage("Men Aýna — seni diňlemäge we kömek etmäge taýýar sanly ýoldaşyň. Isleseň ýaz, ýa-da mikrofony basyp geple.", fromUser = false)
+        checkForAppUpdate()
+        addMessage("Men Aýna — seni diňlemäge we kömek etmäge taýýar sanly ýoldaşyň. Gepleşikler we bellikler şu telefonda saklanýar. Isleseň ýaz ýa-da mikrofony bas.", fromUser = false)
     }
 
     override fun onStart() {
@@ -404,6 +425,15 @@ class MainActivity : Activity() {
     private fun respond(text: String) {
         val normalized = text.toLowerCase(Locale.ROOT)
         when {
+            normalized == "bellikleri arassala" || normalized == "bellikleriň hemmesini poz" ->
+                confirmDeleteNotes()
+            normalized == "bellikler" || normalized == "bellikleri görkez" ||
+                normalized == "belligim" || normalized.contains("ýatda näme bar") ||
+                normalized.contains("näme ýatda sakladyň") ->
+                showNotes()
+            normalized.startsWith("bellik et") || normalized.startsWith("bellik ýaz") ||
+                normalized.startsWith("ýatda sakla") ->
+                saveNoteFromCommand(text)
             normalized == "aşkim" -> addMessage("How janym", fromUser = false)
             normalized.matches(Regex("""^(salam|salam ayna|salam aýna|hoş geldiň|hello|hi)$""")) ->
                 addMessage("Salam, ezizim! Seniň bilen gürleşmek ýakymly. Gün nähili geçýär?", fromUser = false)
@@ -447,10 +477,19 @@ class MainActivity : Activity() {
                 addMessage("Aw-aw! Mu-u! Miýaw! Haýsysyny ýene eşitmek isleýärsiň, balajyk?", fromUser = false)
             normalized == "öçür" ->
                 addMessage("Ekrany gulplamak üçin ýörite Android rugsady gerek; bu wersiýada entek elýeterli däl.", fromUser = false)
-            else -> addMessage(
-                OfflineKnowledge.answer(text) ?: "Bu tema boýunça telefonda saklanan maglumatym ýok, ezizim. Men internetsiz işleýärin; sagat, jaň, kontakt, SMS, enjam buýruklary, ýönekeý hasap we käbir umumy maglumatlar bilen kömek edip bilýärin.",
-                fromUser = false
-            )
+            else -> {
+                val localAnswer = OfflineKnowledge.answer(text)
+                if (localAnswer != null) {
+                    addMessage(localAnswer, fromUser = false)
+                } else if (hasValidatedInternet()) {
+                    searchWithGoogle(text)
+                } else {
+                    addMessage(
+                        "Bu tema barada telefonda saklanan maglumatym ýok, ezizim. Internet açyk däl wagty Google-dan gözläp bilemok.",
+                        fromUser = false
+                    )
+                }
+            }
         }
     }
 
@@ -570,15 +609,108 @@ class MainActivity : Activity() {
     }
 
     private fun reportNetwork() {
-        val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
-        val active = cm.activeNetwork
-        val connected = active != null &&
-            cm.getNetworkCapabilities(active)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
         addMessage(
-            if (connected) "Internet açyk. Maglumatlary täzeledim."
+            if (hasValidatedInternet()) "Internet açyk. Täze soraglary Google-da gözläp bilerin."
             else "Internet kesildi, häzir diňe internetsiz režimde işleýärin.",
             fromUser = false
         )
+    }
+
+    private fun hasValidatedInternet(): Boolean {
+        val connectivity = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        val network = connectivity.activeNetwork ?: return false
+        val capabilities = connectivity.getNetworkCapabilities(network) ?: return false
+        return capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+            capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+    }
+
+    private fun searchWithGoogle(query: String) {
+        addMessage("Bu soraga ýerli jogabym ýok. Soragyň Google Search-a iberilýär.", fromUser = false)
+        val googleSearch = Intent(Intent.ACTION_WEB_SEARCH).apply {
+            setPackage(GOOGLE_SEARCH_PACKAGE)
+            putExtra(SearchManager.QUERY, query)
+        }
+        try {
+            startActivity(googleSearch)
+        } catch (_: ActivityNotFoundException) {
+            val browserSearch = Intent(
+                Intent.ACTION_VIEW,
+                Uri.parse("https://www.google.com/search?q=${Uri.encode(query)}")
+            )
+            try {
+                startActivity(browserSearch)
+            } catch (_: ActivityNotFoundException) {
+                addMessage("Google Search ýa-da brauzer tapylmady.", fromUser = false)
+            }
+        }
+    }
+
+    private fun checkForAppUpdate() {
+        if (!hasValidatedInternet()) return
+        val preferences = getSharedPreferences(UPDATE_PREFERENCES, MODE_PRIVATE)
+        val lastCheck = preferences.getLong(LAST_UPDATE_CHECK, 0L)
+        if (System.currentTimeMillis() - lastCheck < UPDATE_CHECK_INTERVAL_MS) return
+
+        Thread {
+            var connection: HttpURLConnection? = null
+            try {
+                connection = URL(LATEST_RELEASE_API).openConnection() as HttpURLConnection
+                connection.connectTimeout = NETWORK_TIMEOUT_MS
+                connection.readTimeout = NETWORK_TIMEOUT_MS
+                connection.setRequestProperty("Accept", "application/vnd.github+json")
+                connection.setRequestProperty("User-Agent", "Ayna-Android")
+                if (connection.responseCode != HttpURLConnection.HTTP_OK) {
+                    Log.w(TAG, "Update check returned HTTP ${connection.responseCode}")
+                    return@Thread
+                }
+                val release = JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
+                val latestVersion = release.optString("tag_name").removePrefix("v")
+                val assets = release.optJSONArray("assets") ?: return@Thread
+                val apkUrl = (0 until assets.length())
+                    .mapNotNull { assets.optJSONObject(it) }
+                    .firstOrNull { it.optString("name") == APK_RELEASE_ASSET }
+                    ?.optString("browser_download_url")
+                    ?.takeIf { it.isNotBlank() }
+                    ?: return@Thread
+                preferences.edit().putLong(LAST_UPDATE_CHECK, System.currentTimeMillis()).apply()
+
+                if (isNewerVersion(latestVersion, BuildConfig.VERSION_NAME)) {
+                    runOnUiThread {
+                        if (!isFinishing && !isDestroyed) {
+                            AlertDialog.Builder(this)
+                                .setTitle("Täze Aýna wersiýasy bar")
+                                .setMessage("Aýna $latestVersion çykdy. Täzelenmäni ýükläp alasyňyz gelýärmi?")
+                                .setPositiveButton("Ýükle") { _, _ ->
+                                    try {
+                                        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(apkUrl)))
+                                    } catch (_: ActivityNotFoundException) {
+                                        addMessage("Täzelenmäni açmak üçin brauzer tapylmady.", fromUser = false)
+                                    }
+                                }
+                                .setNegativeButton("Soňrak", null)
+                                .show()
+                        }
+                    }
+                }
+            } catch (exception: IOException) {
+                Log.w(TAG, "Could not check for app updates", exception)
+            } catch (exception: JSONException) {
+                Log.w(TAG, "Invalid release information from GitHub", exception)
+            } finally {
+                connection?.disconnect()
+            }
+        }.start()
+    }
+
+    private fun isNewerVersion(latest: String, current: String): Boolean {
+        val latestParts = latest.split('.').map { it.toIntOrNull() ?: 0 }
+        val currentParts = current.split('.').map { it.toIntOrNull() ?: 0 }
+        for (index in 0 until maxOf(latestParts.size, currentParts.size)) {
+            val latestPart = latestParts.getOrElse(index) { 0 }
+            val currentPart = currentParts.getOrElse(index) { 0 }
+            if (latestPart != currentPart) return latestPart > currentPart
+        }
+        return false
     }
 
     private fun handleBrightness(normalized: String) {
@@ -637,7 +769,7 @@ class MainActivity : Activity() {
     }
 
     private fun showHelp() {
-        addMessage("Ezizim, meniň bilen erkin gürrüň edip bilersiň ♡ Internetsiz hem sagat, budilnik, jaň, kontakt, SMS, batareýa we enjam buýruklary işleýär. «Hasapla 12×5» diýip synanyş ýa-da Türkmenistan, Gün ulgamy we suw barada sora. Jogaplarym telefonda saklanan maglumatlaryň çäginde.", fromUser = false)
+        addMessage("Ezizim, bellik goşmak üçin «Bellik et ...» ýa-da «Ýatda sakla ...» diý; bellikleri görmek üçin «Bellikler» diý. Bellikler we gepleşikler şu telefonda saklanýar. «Bellikleri arassala» ähli bellikleri pozar. Internetsiz buýruklar hem işleýär; internete birikseň näbelli soragy Google-da gözläp bilerin.", fromUser = false)
     }
 
     private fun setAlarm(text: String) {
@@ -683,6 +815,15 @@ class MainActivity : Activity() {
     }
 
     private fun addMessage(text: String, fromUser: Boolean) {
+        localMemory.saveMessage(text, fromUser)
+        displayMessage(text, fromUser)
+    }
+
+    private fun restoreMessages() {
+        localMemory.loadMessages().forEach { displayMessage(it.text, it.fromUser) }
+    }
+
+    private fun displayMessage(text: String, fromUser: Boolean) {
         if (!fromUser && offlineTurkmenVoiceAvailable) {
             textToSpeech?.speak(text, TextToSpeech.QUEUE_ADD, null, "ayna-${System.nanoTime()}")
         }
@@ -713,11 +854,61 @@ class MainActivity : Activity() {
         speechRecognizer?.destroy()
         textToSpeech?.stop()
         textToSpeech?.shutdown()
+        localMemory.close()
         super.onDestroy()
+    }
+
+    private fun saveNoteFromCommand(text: String) {
+        val note = text.replace(
+            Regex("""(?i)^\s*(?:bellik et|bellik ýaz|ýatda sakla)\s*"""),
+            ""
+        ).trim()
+        if (note.isBlank()) {
+            addMessage("Näme ýatda saklaýyn, ezizim? «Bellik et: ertir sagat 9-da jaň et» diýip ýaz.", fromUser = false)
+            return
+        }
+        localMemory.saveNote(note)
+        addMessage("Belligi diňe şu telefonyň ýadyna ýazdym: «$note»", fromUser = false)
+    }
+
+    private fun showNotes() {
+        val notes = localMemory.loadNotes()
+        if (notes.isEmpty()) {
+            addMessage("Häzirlikçe bellik ýok. «Bellik et ...» diýip täze bellik goşup bilersiň.", fromUser = false)
+            return
+        }
+        addMessage(
+            "Ýatda saklanan bellikleriň:\n" +
+                notes.mapIndexed { index, note -> "${index + 1}. ${note.text}" }
+                    .joinToString("\n"),
+            fromUser = false
+        )
+    }
+
+    private fun confirmDeleteNotes() {
+        AlertDialog.Builder(this)
+            .setTitle("Ähli bellikleri pozmalymy?")
+            .setMessage("Bu amal yzyna gaýtarylmaýar. Gepleşik taryhy pozulmaz.")
+            .setNegativeButton("Goýbolsun", null)
+            .setPositiveButton("Poz") { _, _ ->
+                val count = localMemory.deleteAllNotes()
+                addMessage("$count bellik pozuldy.", fromUser = false)
+            }
+            .show()
     }
 
     companion object {
         private const val REQUEST_AUDIO_PERMISSION = 1001
         private const val REQUEST_CONTACT_PERMISSION = 1002
+        private const val GOOGLE_SEARCH_PACKAGE = "com.google.android.googlequicksearchbox"
+        private const val UPDATE_PREFERENCES = "ayna_updates"
+        private const val LAST_UPDATE_CHECK = "last_check_ms"
+        private const val UPDATE_CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000L
+        private const val NETWORK_TIMEOUT_MS = 8_000
+        private const val LATEST_RELEASE_API =
+            "https://api.github.com/repos/babamyrattayyrow8-cell/ayna-android/releases/latest"
+        private const val APK_RELEASE_ASSET = "Ayna.apk"
+        private const val NOTE_ACTION = "bellik-action"
+        private const val TAG = "AynaAssistant"
     }
 }
