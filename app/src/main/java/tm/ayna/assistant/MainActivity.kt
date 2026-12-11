@@ -19,7 +19,7 @@ import android.provider.Settings
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.os.BatteryManager
-import android.provider.SearchManager
+import android.app.SearchManager
 import android.view.Gravity
 import android.view.ViewGroup
 import android.view.WindowInsets
